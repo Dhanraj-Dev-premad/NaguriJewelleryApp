@@ -1,26 +1,37 @@
+
 import React from 'react';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+
+import {StatusBar} from 'react-native';
+
+import {SafeAreaProvider} from 'react-native-safe-area-context';
+
+import {NavigationContainer} from '@react-navigation/native';
+
+import {
+  KeyboardProvider,
+} from 'react-native-keyboard-controller';
+
 import RootNavigation from './src/navigation/RootNavigation';
-import { StatusBar } from 'react-native';
+
+import {AuthProvider} from './src/context/AuthContext';
 
 const App = () => {
   return (
-     
-      <SafeAreaProvider>
-       
+    <SafeAreaProvider>
+      <KeyboardProvider>
+        <AuthProvider>
+          <NavigationContainer>
             <StatusBar
-        translucent
-        backgroundColor="transparent"
-        barStyle="light-content"
-      />
+              translucent
+              backgroundColor="transparent"
+              barStyle="light-content"
+            />
 
-       
-     
-     <RootNavigation/>
+            <RootNavigation />
+          </NavigationContainer>
+        </AuthProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
-
-    
-    
   );
 };
 
