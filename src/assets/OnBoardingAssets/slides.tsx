@@ -2,23 +2,23 @@
 const slides = [
   {
     id: '1',
-    title: 'Find Preoperative\nMedication\nRecommendations',
+    title: 'Explore Our Collection',
     description:
-      'Search any medication to view Go, Yield, or Stop guidance with quick and clear recommendations.',
+      'Find the perfect piece for every occasion with our curated collection. From casual outings to formal affairs, we have you covered.',
     image: require('../OnBoardingAssets/OBone.png'),
   },
   {
     id: '2',
-    title: 'Generate & Print\nMedication List',
+    title: 'Exclusive Offers',
     description:
-      'Generate a complete, printable medication list to support patient instructions and perioperative planning.',
+      'Enjoy exclusive discounts and be the first to access new arrivals. Join us now to elevate your style with unbeatable offers.',
     image: require('../OnBoardingAssets/OBtwo.png'),
   },
   {
     id: '3',
-    title: 'Choose Your Access\nLevel',
+    title: 'Easy and Secure Shopping',
     description:
-      'Start with a free trial, then select Individual, Group, or Organizational plans for full library access and ongoing updates.',
+      'Shop with confidence, knowing we offer secure payment options and fast delivery. Experience hassle-free shopping with our reliable and efficient service',
     image: require('../OnBoardingAssets/OBthree.png'),
   },
 ];

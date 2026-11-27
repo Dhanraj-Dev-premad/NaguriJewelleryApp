@@ -10,6 +10,8 @@ import {
   StatusBar,
   Alert,
   Image,
+  ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 
 import {
@@ -18,17 +20,60 @@ import {
 
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 
+import notifee, {
+  AndroidImportance,
+} from '@notifee/react-native';
+
 import {AuthContext} from '../../context/AuthContext';
+import {loginUser} from '../../services/authService';
+import {parseApiError} from '../../api/axiosClient';
 
 const LoginScreen = ({navigation}: any) => {
+  const {width, height} = useWindowDimensions();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const {login}: any = useContext(AuthContext);
+  const {login} = useContext(AuthContext);
+
+ 
+  const showLoginNotification = async () => {
+    try {
+      
+    
+
+     
+      const channelId = await notifee.createChannel({
+        id: 'login_success_channel',
+        name: 'Login Notifications',
+        importance: AndroidImportance.HIGH,
+      });
+
+      
+      await notifee.displayNotification({
+        title: 'Login Successful',
+        body: 'Welcome! You have successfully logged in.',
+        android: {
+          channelId,
+          smallIcon: 'ic_launcher',
+          pressAction: {
+            id: 'default',
+          },
+        },
+      });
+
+      console.log('Login notification displayed successfully');
+    } catch (error) {
+      console.log('Login notification error:', error);
+    }
+  };
 
   // LOGIN FUNCTION
   const handleLogin = async () => {
+    if (loading) return;
+
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail || !password.trim()) {
@@ -54,30 +99,68 @@ const LoginScreen = ({navigation}: any) => {
     }
 
     try {
-      await login(trimmedEmail, password);
+      setLoading(true);
 
-      Alert.alert('Success', 'Login successful!', [
+      // LOGIN API
+      const response = await loginUser({
+        email: trimmedEmail,
+        password: password,
+      });
+
+      // SHOW NOTIFICATION AFTER SUCCESSFUL API LOGIN
+      await showLoginNotification();
+
+      const msg = response?.message || 'Login successful!';
+
+      Alert.alert('Success', msg, [
         {
           text: 'OK',
-          onPress: () => {
-            navigation.getParent()?.replace('BottomTabNavigator');
+          onPress: async () => {
+            if (login) {
+              await login(trimmedEmail, password);
+            }
           },
         },
       ]);
     } catch (error) {
-      console.log('Login Screen Error:', error);
+      const errorMsg = parseApiError(error);
 
-      Alert.alert(
-        'Error',
-        'Something went wrong while logging in.',
-      );
+  
+      if (
+        errorMsg.toLowerCase().includes('verify your email') ||
+        errorMsg.toLowerCase().includes('not verified')
+      ) {
+        Alert.alert(
+          'Account Not Verified',
+          errorMsg,
+          [
+            {
+              text: 'Verify Now',
+              onPress: () => {
+                navigation.navigate('VerificationScreen', {
+                  mode: 'registration',
+                  email: trimmedEmail,
+                });
+              },
+            },
+            {
+              text: 'Cancel',
+              style: 'cancel',
+            },
+          ],
+        );
+      } else {
+        Alert.alert('Login Failed', errorMsg);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <View style={styles.mainContainer}>
       <StatusBar
-        backgroundColor="#FFFFFF"
+        backgroundColor="#F8F4E9"
         barStyle="dark-content"
       />
 
@@ -88,8 +171,23 @@ const LoginScreen = ({navigation}: any) => {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* LOGO */}
-        <View style={styles.logoContainer}>
+       
+        <View
+          style={[
+            styles.logoContainer,
+            {
+              height: height * 0.37,
+            },
+          ]}
+        >
+          
+          <Image
+            source={require('../../assets/image/AuthImages/Ellipse.png')}
+            style={styles.logoEllipse}
+            resizeMode="cover"
+          />
+
+         
           <Image
             source={require('../../assets/image/AuthImages/logo.png')}
             style={styles.logoImage}
@@ -97,74 +195,81 @@ const LoginScreen = ({navigation}: any) => {
           />
         </View>
 
-        {/* LOGIN CARD */}
-        <View style={styles.card}>
-          <Text style={styles.heading}>
-            Login
-          </Text>
-
-          <Text style={styles.subHeading}>
-            Please sign in to continue.
-          </Text>
-
-          {/* EMAIL */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>
-              Your Email
+        <View style={styles.padding}>
+      
+          <View style={styles.headingContainer}>
+            <Text style={styles.heading}>
+              Login
             </Text>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Enter Your Email"
-              placeholderTextColor="#777777"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="next"
-            />
+            <Text style={styles.subHeading}>
+              Please Sign In To Continue
+            </Text>
           </View>
 
-          {/* PASSWORD */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>
-              Password
-            </Text>
+        
+          <View style={styles.formContainer}>
+            {/* EMAIL */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>
+                Email
+              </Text>
 
-            <View style={styles.passwordContainer}>
               <TextInput
-                style={styles.passwordInput}
-                placeholder="Enter Password"
-                placeholderTextColor="#777777"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
+                style={styles.input}
+                placeholder="Enter Your Email Address"
+                placeholderTextColor="#999999"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                returnKeyType="done"
-                onSubmitEditing={handleLogin}
+                returnKeyType="next"
               />
+            </View>
 
-              <TouchableOpacity
-                style={styles.eyeButton}
-                onPress={() => setShowPassword(prev => !prev)}
-                activeOpacity={0.7}
-              >
-                <MaterialIcons
-                  name={
-                    showPassword
-                      ? 'visibility'
-                      : 'visibility-off'
-                  }
-                  size={21}
-                  color="#14234D"
+          
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>
+                Password
+              </Text>
+
+              <View style={styles.passwordContainer}>
+                <TextInput
+                  style={styles.passwordInput}
+                  placeholder="Enter Password"
+                  placeholderTextColor="#999999"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={handleLogin}
                 />
-              </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.eyeButton}
+                  onPress={() =>
+                    setShowPassword(prev => !prev)
+                  }
+                  activeOpacity={0.7}
+                >
+                  <MaterialIcons
+                    name={
+                      showPassword
+                        ? 'visibility'
+                        : 'visibility-off'
+                    }
+                    size={19}
+                    color="#333333"
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
-          {/* FORGOT PASSWORD */}
+    
           <TouchableOpacity
             style={styles.forgotContainer}
             onPress={() =>
@@ -172,39 +277,103 @@ const LoginScreen = ({navigation}: any) => {
             }
           >
             <Text style={styles.forgotText}>
-              Forgot Password
+              Forgot Password?
             </Text>
           </TouchableOpacity>
 
-          {/* LOGIN BUTTON */}
+          
           <TouchableOpacity
-            style={styles.loginButton}
+            style={[
+              styles.loginButton,
+              loading && {opacity: 0.7},
+            ]}
             activeOpacity={0.8}
             onPress={handleLogin}
+            disabled={loading}
           >
-            <Text style={styles.buttonText}>
-              Login
-            </Text>
+            {loading ? (
+              <ActivityIndicator
+                color="#FFFFFF"
+                size="small"
+              />
+            ) : (
+              <Text style={styles.buttonText}>
+                Sign In
+              </Text>
+            )}
           </TouchableOpacity>
-        </View>
 
-        {/* SIGN UP SECTION */}
-        <View style={styles.signupContainer}>
-          <Text style={styles.signupText}>
-            Don't have an account?{' '}
-          </Text>
+     
+          <View style={styles.socialSection}>
+            <View style={styles.divider} />
 
-          <TouchableOpacity
-            onPress={() =>
-              navigation.navigate('CreateAccountScreen')
-            }
-          >
-            <Text style={styles.signupLink}>
-              Sign up
+            <Text style={styles.orText}>
+              Or Login With
             </Text>
-          </TouchableOpacity>
-        </View>
 
+            <View style={styles.divider} />
+          </View>
+
+        
+          <View style={styles.socialButtons}>
+            {/* APPLE */}
+            <TouchableOpacity
+              style={styles.appleButton}
+              activeOpacity={0.8}
+            >
+              <Image
+               source={require('../../assets/image/AuthImages/Alogo.png')}
+               style={styles.AlogoImage}
+               resizeMode="contain"
+               />
+
+              <Text style={styles.socialButtonText}>
+                Apple
+              </Text>
+            </TouchableOpacity>
+
+           
+            <TouchableOpacity
+              style={styles.googleButton}
+              activeOpacity={0.8}
+            >
+              <View style={{marginLeft:5,height:35, width:35, backgroundColor:'white', borderRadius:999,justifyContent:'center',alignItems:'center' }}>
+                 <Image
+               source={require('../../assets/image/AuthImages/google.png')}
+               style={styles.GlogoImage}
+               //resizeMode="contain"
+               />
+
+
+              </View>
+
+           
+             
+             
+
+              <Text style={styles.socialButtonText}>
+                Google
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          
+          <View style={styles.signupContainer}>
+            <Text style={styles.signupText}>
+              Don't have an account?
+            </Text>
+
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate('CreateAccountScreen')
+              }
+            >
+              <Text style={styles.signupLink}>
+                Signup
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </KeyboardAwareScrollView>
     </View>
   );
@@ -212,11 +381,12 @@ const LoginScreen = ({navigation}: any) => {
 
 export default LoginScreen;
 
-// STYLES
+
 const styles = StyleSheet.create({
+  
   mainContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8F4E9',
   },
 
   keyboardContainer: {
@@ -225,89 +395,107 @@ const styles = StyleSheet.create({
 
   scrollContainer: {
     flexGrow: 1,
-    paddingHorizontal: 21,
-    paddingBottom: 15,
+    paddingBottom: 12,
   },
 
-  // LOGO
+  padding: {
+    paddingHorizontal: 20,
+  },
+
+
   logoContainer: {
-    alignItems: 'center',
-    marginTop: 100,
-    marginBottom: 105,
-  },
-
-  logoImage: {
-    width: 350,
-    height: 130,
-  },
-
-  // LOGIN CARD
-  card: {
-    backgroundColor: '#0D214B',
-    borderRadius: 17,
-    paddingHorizontal: 17,
-    paddingTop: 24,
-    paddingBottom: 32,
     width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+    marginHorizontal: -12,
+    alignSelf: 'center',
+  },
+
+  
+  logoEllipse: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    top: 0,
+    left: 0,
+  },
+
+  // LOGO IMAGE
+  logoImage: {
+    width: 230,
+    height: 185,
+    zIndex: 1,
+  },
+
+  // HEADING
+  headingContainer: {
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 14,
   },
 
   heading: {
-    color: '#FFFFFF',
+    color: '#000000',
     fontSize: 24,
     fontWeight: '700',
     textAlign: 'center',
   },
 
   subHeading: {
-    color: '#D5DCEB',
-    fontSize: 20,
+    color: '#222222',
+    fontSize: 14,
+    fontWeight: '400',
+    marginTop: 7,
     textAlign: 'center',
-    marginTop: 5,
-    marginBottom: 24,
+  },
+
+  // FORM
+  formContainer: {
+    width: '100%',
   },
 
   inputGroup: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
 
   label: {
-    color: '#FFFFFF',
+    color: '#000000',
     fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 10,
+    fontWeight: '600',
+    marginBottom: 5,
   },
 
   input: {
     height: 55,
     backgroundColor: '#FFFFFF',
-    borderRadius: 4,
-    paddingHorizontal: 17,
+    borderRadius: 8,
+    paddingHorizontal: 13,
     fontSize: 16,
     color: '#222222',
-    marginBottom: 15,
   },
 
   // PASSWORD
   passwordContainer: {
     height: 55,
     backgroundColor: '#FFFFFF',
-    borderRadius: 4,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
   },
 
   passwordInput: {
     flex: 1,
     height: '100%',
-    paddingHorizontal: 17,
+    paddingHorizontal: 13,
     fontSize: 16,
     color: '#222222',
   },
 
   eyeButton: {
     height: '100%',
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -316,28 +504,111 @@ const styles = StyleSheet.create({
   forgotContainer: {
     alignItems: 'flex-end',
     marginTop: 0,
-    marginBottom: 27,
+    marginBottom: 20,
   },
 
   forgotText: {
-    color: '#FFFFFF',
+    color: '#333333',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '400',
   },
 
-  // LOGIN BUTTON
+  // SIGN IN BUTTON
   loginButton: {
     height: 55,
-    backgroundColor: '#0D91B0',
-    borderRadius: 25,
+    backgroundColor: '#C88A0B',
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   buttonText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
+  },
+
+  // SOCIAL DIVIDER
+  socialSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 23,
+    marginBottom: 26,
+    paddingHorizontal: 2,
+  },
+
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E1DCCF',
+  },
+
+  orText: {
+    color: '#222222',
+    fontSize: 14,
+    marginHorizontal: 15,
+  },
+
+  // SOCIAL BUTTONS
+  socialButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+
+  appleButton: {
+    flex: 1,
+    height: 40,
+    backgroundColor: '#000000',
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  AlogoImage:{
+    position:'absolute',
+    left:2
+
+  },
+
+  googleButton: {
+    flex: 1,
+    height: 40,
+    backgroundColor: '#5122A3',
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  GlogoImage:{
+    // position:'absolute',
+    // right:-100,
+    height:25,
+    width:25,
+    
+
+  },
+
+  socialButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '500',
+    marginLeft:40
+  },
+
+  googleIconContainer: {
+    width: 19,
+    height: 19,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  googleIcon: {
+    color: '#4285F4',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
 
   // SIGNUP
@@ -345,20 +616,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 70,
+    marginTop: 16,
   },
 
   signupText: {
-    color: '#111111',
-    fontSize: 18,
+    color: '#333333',
+    fontSize: 14,
   },
 
   signupLink: {
-    color: '#0D214B',
-    fontSize: 18,
-    fontWeight: '800',
+    color: '#B66A00',
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 3,
   },
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -383,27 +668,38 @@ const styles = StyleSheet.create({
 //   TextInput,
 //   TouchableOpacity,
 //   StyleSheet,
-//   ScrollView,
 //   StatusBar,
 //   Alert,
-//   KeyboardAvoidingView,
-//   Platform,
 //   Image,
+//   ActivityIndicator,
+//   useWindowDimensions,
 // } from 'react-native';
 
-// import MaterialIcons from '@react-native-vector-icons/material-icons';
+// import {
+//   KeyboardAwareScrollView,
+// } from 'react-native-keyboard-controller';
 
-// import {AuthContext} from '../../context/AuthContext';
+// import MaterialIcons from '@react-native-vector-icons/material-icons';
+// import { AuthContext } from '../../context/AuthContext';
+// import { loginUser } from '../../services/authService';
+// import { parseApiError } from '../../api/axiosClient';
 
 // const LoginScreen = ({navigation}: any) => {
+
+//   const {width, height} = useWindowDimensions();
+
 //   const [email, setEmail] = useState('');
 //   const [password, setPassword] = useState('');
 //   const [showPassword, setShowPassword] = useState(false);
+//   const [loading, setLoading] = useState(false);
 
-//   // Get login function from AuthContext
-//   const {login}: any = useContext(AuthContext);
+//   const {login} = useContext(AuthContext);
+
+//   // LOGIN FUNCTION
 
 //   const handleLogin = async () => {
+//     if (loading) return;
+
 //     const trimmedEmail = email.trim();
 
 //     if (!trimmedEmail || !password.trim()) {
@@ -411,14 +707,16 @@ const styles = StyleSheet.create({
 //       return;
 //     }
 
+//     // EMAIL VALIDATION
+
 //     const emailCheck = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-
 
 //     if (!emailCheck.test(trimmedEmail)) {
 //       Alert.alert('Error', 'Please enter a valid email address');
 //       return;
 //     }
+
+//     // PASSWORD VALIDATION
 
 //     if (password.length < 6) {
 //       Alert.alert(
@@ -429,338 +727,617 @@ const styles = StyleSheet.create({
 //     }
 
 //     try {
-//       // Call AuthContext login function
-//       await login(trimmedEmail, password);
+//       setLoading(true);
 
-//       Alert.alert(
-//         'Success',
-//         'Login successful!',
-//         [
-//           {
-//             text: 'OK',
-//             onPress: () => {
-//               navigation.getParent()?.replace('BottomTabNavigator');
-//             },
+//       const response = await loginUser({
+//         email: trimmedEmail,
+//         password: password,
+//       });
+
+//       // Successful login response has not been captured.
+//       // Do not assume accessToken, refreshToken, user object or token storage until confirmed.
+//       const msg = response?.message || 'Login successful!';
+
+//       Alert.alert('Success', msg, [
+//         {
+//           text: 'OK',
+//           onPress: async () => {
+//             if (login) {
+//               await login(trimmedEmail, password);
+//             }
 //           },
-//         ],
-//       );
+//         },
+//       ]);
+
 //     } catch (error) {
-//       console.log('Login Screen Error:', error);
+//       const errorMsg = parseApiError(error);
 
-//       Alert.alert(
-//         'Error',
-//         'Something went wrong while logging in.',
-//       );
+//       // Handle unverified account specifically if returned
+//       if (errorMsg.toLowerCase().includes('verify your email') || errorMsg.toLowerCase().includes('not verified')) {
+//         Alert.alert(
+//           'Account Not Verified',
+//           errorMsg,
+//           [
+//             {
+//               text: 'Verify Now',
+//               onPress: () => {
+//                 navigation.navigate('VerificationScreen', {
+//                   mode: 'registration',
+//                   email: trimmedEmail,
+//                 });
+//               },
+//             },
+//             {
+//               text: 'Cancel',
+//               style: 'cancel',
+//             },
+//           ]
+//         );
+//       } else {
+//         Alert.alert('Login Failed', errorMsg);
+//       }
+//     } finally {
+//       setLoading(false);
 //     }
-//   };4
-
-
-
-//   // const handleLLogin = async ()=>{
-   
-//   //   try {
-//   //     setLoading(true)
-//   //     const resonse = await axios.post('login', {
-//   //       email: email , 
-//   //       password: password
-//   //     })
-
-//   //     if(resonse?.username || resonse?.email){
-//   //         console.log("Login successsfuully ");
-//   //         createAsyncStorage.setItem('userr', JSON.stringify(resonse))
-
-          
-//   //     }else{
-//   //       console.log("Failed to login",resonse);
-        
-//   //     }
-//   //   } catch (error) {
-//   //     console.log("Error to call login api", error);
-      
-      
-//   //   }finally{
-//   //     setLoading(false)
-//   //   }
-
-//   // }
+//   };
 
 //   return (
+
 //     <View style={styles.mainContainer}>
+
 //       <StatusBar
-//         backgroundColor="#FFFFFF"
+//         backgroundColor="#F8F4E9"
 //         barStyle="dark-content"
 //       />
 
-//       <KeyboardAvoidingView
-//         style={{flex: 1}}
-//         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+//       <KeyboardAwareScrollView
+//         style={styles.keyboardContainer}
+//         contentContainerStyle={styles.scrollContainer}
+//         bottomOffset={20}
+//         keyboardShouldPersistTaps="handled"
+//         showsVerticalScrollIndicator={false}
+//       >
 
-//         <ScrollView
-//           contentContainerStyle={styles.scrollContainer}
-//           keyboardShouldPersistTaps="handled"
-//           showsVerticalScrollIndicator={false}>
+//         {/* LOGO HEADER WITH ELLIPSE */}
 
-//           <View style={styles.logoContainer}>
-//             <Image
-//               source={require('../../assets/image/AuthImages/logo.png')}
-//               style={styles.logoImage}
-//               resizeMode="contain"
+//         <View
+//           style={[
+//             styles.logoContainer,
+//             {
+//               height: height * 0.37,
+//             },
+//           ]}
+//         >
+
+//           {/* ELLIPSE BACKGROUND IMAGE */}
+
+//           <Image
+//             source={require('../../assets/image/AuthImages/Ellipse.png')}
+//             style={styles.logoEllipse}
+//             resizeMode="cover"
+//           />
+
+//           {/* EXISTING LOGO IMAGE */}
+
+//           <Image
+//             source={require('../../assets/image/AuthImages/logo.png')}
+//             style={styles.logoImage}
+//             resizeMode="contain"
+//           />
+
+//         </View>
+
+
+//         <View style={styles.padding}>
+
+        
+       
+
+        
+
+//         {/* LOGIN HEADING */}
+
+//         <View style={styles.headingContainer}>
+
+//           <Text style={styles.heading}>
+//             Login
+//           </Text>
+
+//           <Text style={styles.subHeading}>
+//             Please Sign In To Continue
+//           </Text>
+
+//         </View>
+
+//         {/* LOGIN FORM */}
+
+//         <View style={styles.formContainer}>
+
+//           {/* EMAIL */}
+
+//           <View style={styles.inputGroup}>
+
+//             <Text style={styles.label}>
+//               Email
+//             </Text>
+
+//             <TextInput
+//               style={styles.input}
+//               placeholder="Enter Your Email Address"
+//               placeholderTextColor="#999999"
+//               value={email}
+//               onChangeText={setEmail}
+//               keyboardType="email-address"
+//               autoCapitalize="none"
+//               autoCorrect={false}
+//               returnKeyType="next"
 //             />
+
 //           </View>
 
-//           <View style={styles.card}>
+//           {/* PASSWORD */}
 
-//             <Text style={styles.heading}>
-//               Login
+//           <View style={styles.inputGroup}>
+
+//             <Text style={styles.label}>
+//               Password
 //             </Text>
 
-//             <Text style={styles.subHeading}>
-//               Please sign in to continue.
-//             </Text>
-
-//             {/* EMAIL */}
-//             <View style={styles.inputGroup}>
-//               <Text style={styles.label}>
-//                 Your Email
-//               </Text>
+//             <View style={styles.passwordContainer}>
 
 //               <TextInput
-//                 style={styles.input}
-//                 placeholder="Enter Your Email"
-//                 placeholderTextColor="#777777"
-//                 value={email}
-//                 onChangeText={setEmail}
-//                 keyboardType="email-address"
+//                 style={styles.passwordInput}
+//                 placeholder="Enter Password"
+//                 placeholderTextColor="#999999"
+//                 value={password}
+//                 onChangeText={setPassword}
+//                 secureTextEntry={!showPassword}
 //                 autoCapitalize="none"
 //                 autoCorrect={false}
+//                 returnKeyType="done"
+//                 onSubmitEditing={handleLogin}
 //               />
-//             </View>
 
-//             {/* PASSWORD */}
-//             <View style={styles.inputGroup}>
-//               <Text style={styles.label}>
-//                 Password
-//               </Text>
+//               <TouchableOpacity
+//                 style={styles.eyeButton}
+//                 onPress={() => setShowPassword(prev => !prev)}
+//                 activeOpacity={0.7}
+//               >
 
-//               <View style={styles.passwordContainer}>
-//                 <TextInput
-//                   style={styles.passwordInput}
-//                   placeholder="Enter Password"
-//                   placeholderTextColor="#777777"
-//                   value={password}
-//                   onChangeText={setPassword}
-//                   secureTextEntry={!showPassword}
-//                   autoCapitalize="none"
+//                 <MaterialIcons
+//                   name={
+//                     showPassword
+//                       ? 'visibility'
+//                       : 'visibility-off'
+//                   }
+//                   size={19}
+//                   color="#333333"
 //                 />
 
-//                 <TouchableOpacity
-//                   style={styles.eyeButton}
-//                   onPress={() => setShowPassword(!showPassword)}
-//                   activeOpacity={0.7}>
+//               </TouchableOpacity>
 
-//                   <MaterialIcons
-//                     name={
-//                       showPassword
-//                         ? 'visibility'
-//                         : 'visibility-off'
-//                     }
-//                     size={21}
-//                     color="#14234D"
-//                   />
-//                 </TouchableOpacity>
-//               </View>
+//             </View>
 //             </View>
 
-//             {/* FORGOT PASSWORD */}
-//             <TouchableOpacity
-//               style={styles.forgotContainer}
-//               onPress={() =>
-//                 navigation.navigate('ForgotPasswordScreen')
-//               }>
-
-//               <Text style={styles.forgotText}>
-//                 Forgot Password
-//               </Text>
-//             </TouchableOpacity>
-
-//             {/* LOGIN BUTTON */}
-//             <TouchableOpacity
-//               style={styles.loginButton}
-//               activeOpacity={0.8}
-//               onPress={handleLogin}>
-
-//               <Text style={styles.buttonText}>
-//                 Login
-//               </Text>
-//             </TouchableOpacity>
-
 //           </View>
 
-//           {/* SIGN UP SECTION */}
-//           <View style={styles.signupContainer}>
-//             <Text style={styles.signupText}>
-//               Don't have an account?{' '}
+//           {/* FORGOT PASSWORD */}
+
+//           <TouchableOpacity
+//             style={styles.forgotContainer}
+//             onPress={() =>
+//               navigation.navigate('ForgotPasswordScreen')
+//             }
+//           >
+
+//             <Text style={styles.forgotText}>
+//               Forgot Password?
 //             </Text>
 
-//             <TouchableOpacity
-//               onPress={() =>
-//                 navigation.navigate('CreateAccountScreen')
-//               }>
+//           </TouchableOpacity>
 
-//               <Text style={styles.signupLink}>
-//                 Sign up
+//           {/* SIGN IN BUTTON */}
+
+//           <TouchableOpacity
+//             style={[styles.loginButton, loading && {opacity: 0.7}]}
+//             activeOpacity={0.8}
+//             onPress={handleLogin}
+//             disabled={loading}
+//           >
+
+//             {loading ? (
+//               <ActivityIndicator color="#FFFFFF" size="small" />
+//             ) : (
+//               <Text style={styles.buttonText}>
+//                 Sign In
 //               </Text>
-//             </TouchableOpacity>
-//           </View>
+//             )}
 
-//         </ScrollView>
-//       </KeyboardAvoidingView>
+//           </TouchableOpacity>
+
+      
+
+//         {/* OR LOGIN WITH */}
+
+//         <View style={styles.socialSection}>
+
+//           <View style={styles.divider} />
+
+//           <Text style={styles.orText}>
+//             Or Login With
+//           </Text>
+
+//           <View style={styles.divider} />
+
+//         </View>
+
+//         {/* SOCIAL LOGIN BUTTONS */}
+
+//         <View style={styles.socialButtons}>
+
+//           {/* APPLE */}
+
+//           <TouchableOpacity
+//             style={styles.appleButton}
+//             activeOpacity={0.8}
+//           >
+
+//             <MaterialIcons
+//               name="phone-iphone"
+//               size={21}
+//               color="#FFFFFF"
+//             />
+
+//             <Text style={styles.socialButtonText}>
+//               Apple
+//             </Text>
+
+//           </TouchableOpacity>
+
+//           {/* GOOGLE */}
+
+//           <TouchableOpacity
+//             style={styles.googleButton}
+//             activeOpacity={0.8}
+//           >
+
+//             <View style={styles.googleIconContainer}>
+//               <Text style={styles.googleIcon}>
+//                 G
+//               </Text>
+//             </View>
+
+//             <Text style={styles.socialButtonText}>
+//               Google
+//             </Text>
+
+//           </TouchableOpacity>
+          
+
+//         </View>
+
+//         {/* SIGNUP */}
+
+//         <View style={styles.signupContainer}>
+
+//           <Text style={styles.signupText}>
+//             Don't have an account?
+//           </Text>
+
+//           <TouchableOpacity
+//             onPress={() =>
+//               navigation.navigate('CreateAccountScreen')
+//             }
+//           >
+
+//             <Text style={styles.signupLink}>
+//               Signup
+//             </Text>
+
+//           </TouchableOpacity>
+
+//         </View>
+//         </View>
+
+//       </KeyboardAwareScrollView>
+
 //     </View>
 //   );
 // };
 
 // export default LoginScreen;
 
+
+// // STYLES
+
 // const styles = StyleSheet.create({
+
+//   // MAIN BACKGROUND
 
 //   mainContainer: {
 //     flex: 1,
-//     backgroundColor: '#FFFFFF',
+//     backgroundColor: '#F8F4E9',
+//   },
+
+//   keyboardContainer: {
+//     flex: 1,
 //   },
 
 //   scrollContainer: {
 //     flexGrow: 1,
-//     paddingHorizontal: 21,
-//     paddingBottom: 15,
+//     //paddingHorizontal: 12,
+//     paddingBottom: 12,
 //   },
 
-//   // LOGO
-//   logoContainer: {
-//     alignItems: 'center',
-//     marginTop: 100,
-//     marginBottom: 105,
+
+//   padding:{
+//     paddingHorizontal:20
+
 //   },
+
+//   // LOGO HEADER
+
+//   logoContainer: {
+//     width: '100%',
+
+//     alignItems: 'center',
+//     justifyContent: 'center',
+
+//     position: 'relative',
+//     overflow: 'hidden',
+
+//     marginHorizontal: -12,
+//     alignSelf: 'center',
+//   },
+
+//   // ELLIPSE ONLY BEHIND LOGO
+
+//   logoEllipse: {
+//     position: 'absolute',
+//     width: '100%',
+//     height: '100%',
+//     top: 0,
+//     left: 0,
+//   },
+
+//   // LOGO IMAGE
 
 //   logoImage: {
-//     width: 350,
-//     height: 130,
+//     width: 230,
+//     height: 185,
+
+//     zIndex: 1,
 //   },
 
-//   card: {
-//     backgroundColor: '#0D214B',
-//     borderRadius: 17,
-//     paddingHorizontal: 17,
-//     paddingTop: 24,
-//     paddingBottom: 32,
-//     width: '100%',
+//   // HEADING
+
+//   headingContainer: {
+//     alignItems: 'center',
+//     marginTop: 14,
+//     marginBottom: 14,
 //   },
 
 //   heading: {
-//     color: '#FFFFFF',
+//     color: '#000000',
 //     fontSize: 24,
 //     fontWeight: '700',
 //     textAlign: 'center',
 //   },
 
 //   subHeading: {
-//     color: '#D5DCEB',
-//     fontSize: 20,
+//     color: '#222222',
+//     fontSize: 14,
+//     fontWeight: '400',
+//     marginTop: 7,
 //     textAlign: 'center',
-//     marginTop: 5,
-//     marginBottom: 24,
+//   },
+
+//   // FORM
+
+//   formContainer: {
+//     width: '100%',
 //   },
 
 //   inputGroup: {
-//     marginBottom: 10,
+//     marginBottom: 8,
 //   },
 
 //   label: {
-//     color: '#FFFFFF',
+//     color: '#000000',
 //     fontSize: 16,
-//     fontWeight: '500',
-//     marginBottom: 10,
+//     fontWeight: '600',
+//     marginBottom: 5,
 //   },
 
 //   input: {
 //     height: 55,
+
 //     backgroundColor: '#FFFFFF',
-//     borderRadius: 4,
-//     paddingHorizontal: 17,
+
+//     borderRadius: 8,
+
+//     paddingHorizontal: 13,
+
 //     fontSize: 16,
 //     color: '#222222',
-//     marginBottom: 15,
 //   },
+
+//   // PASSWORD
 
 //   passwordContainer: {
 //     height: 55,
+
 //     backgroundColor: '#FFFFFF',
-//     borderRadius: 4,
+
+//     borderRadius: 8,
+
 //     flexDirection: 'row',
 //     alignItems: 'center',
-//     marginBottom: 10,
 //   },
 
 //   passwordInput: {
 //     flex: 1,
 //     height: '100%',
-//     paddingHorizontal: 17,
+
+//     paddingHorizontal: 13,
+
 //     fontSize: 16,
 //     color: '#222222',
 //   },
 
 //   eyeButton: {
 //     height: '100%',
-//     paddingHorizontal: 13,
+//     paddingHorizontal: 12,
+
 //     justifyContent: 'center',
 //     alignItems: 'center',
 //   },
 
 //   // FORGOT PASSWORD
+
 //   forgotContainer: {
 //     alignItems: 'flex-end',
 //     marginTop: 0,
-//     marginBottom: 27,
+//     marginBottom: 20,
 //   },
 
 //   forgotText: {
-//     color: '#FFFFFF',
+//     color: '#333333',
 //     fontSize: 16,
-//     fontWeight: '600',
+//     fontWeight: '400',
 //   },
+
+//   // SIGN IN BUTTON
 
 //   loginButton: {
 //     height: 55,
-//     backgroundColor: '#0D91B0',
-//     borderRadius: 25,
+
+//     backgroundColor: '#C88A0B',
+
+//     borderRadius: 20,
+
 //     justifyContent: 'center',
 //     alignItems: 'center',
 //   },
 
 //   buttonText: {
 //     color: '#FFFFFF',
-//     fontSize: 14,
+//     fontSize: 16,
 //     fontWeight: '700',
 //   },
+
+//   // SOCIAL DIVIDER
+
+//   socialSection: {
+//     flexDirection: 'row',
+//     alignItems: 'center',
+
+//     marginTop: 23,
+//     marginBottom: 26,
+
+//     paddingHorizontal: 2,
+//   },
+
+//   divider: {
+//     flex: 1,
+//     height: 1,
+//     backgroundColor: '#E1DCCF',
+//   },
+
+//   orText: {
+//     color: '#222222',
+//     fontSize: 14,
+//     marginHorizontal: 15,
+//   },
+
+//   // SOCIAL BUTTONS
+
+//   socialButtons: {
+//     flexDirection: 'row',
+//     justifyContent: 'space-between',
+//     gap: 12,
+//   },
+
+//   appleButton: {
+//     flex: 1,
+//     height: 40,
+
+//     backgroundColor: '#000000',
+
+//     borderRadius: 20,
+
+//     flexDirection: 'row',
+//     alignItems: 'center',
+//     justifyContent: 'space-evenly',
+//   },
+
+//   googleButton: {
+//     flex: 1,
+//     height: 40,
+
+//     backgroundColor: '#5122A3',
+
+//     borderRadius: 20,
+
+//     flexDirection: 'row',
+//     alignItems: 'center',
+//     justifyContent: 'space-evenly',
+//   },
+
+//   socialButtonText: {
+//     color: '#FFFFFF',
+//     fontSize: 14,
+//     fontWeight: '500',
+//   },
+
+//   googleIconContainer: {
+//     width: 19,
+//     height: 19,
+
+//     backgroundColor: '#FFFFFF',
+//     borderRadius: 10,
+
+//     justifyContent: 'center',
+//     alignItems: 'center',
+//   },
+
+//   googleIcon: {
+//     color: '#4285F4',
+//     fontSize: 14,
+//     fontWeight: 'bold',
+//   },
+
+//   // SIGNUP
 
 //   signupContainer: {
 //     flexDirection: 'row',
 //     justifyContent: 'center',
 //     alignItems: 'center',
-//     marginTop: 70,
+
+//     marginTop: 16,
 //   },
 
 //   signupText: {
-//     color: '#111111',
-//     fontSize: 18,
+//     color: '#333333',
+//     fontSize: 14,
 //   },
 
 //   signupLink: {
-//     color: '#0D214B',
-//     fontSize: 18,
-//     fontWeight: '800',
+//     color: '#B66A00',
+//     fontSize: 14,
+//     fontWeight: '700',
+//     marginLeft: 3,
 //   },
 
 // });
+
+
+
+
+
+
+
+
 
 
 

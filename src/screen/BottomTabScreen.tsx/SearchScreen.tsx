@@ -7,15 +7,15 @@ import {
   StyleSheet,
 } from 'react-native';
 
-const AboutScreen = () => {
+const SearchScreen = () => {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>About</Text>
+      <Text style={styles.title}>Print</Text>
     </View>
   );
 };
 
-export default AboutScreen;
+export default SearchScreen;
 
 const styles = StyleSheet.create({
 

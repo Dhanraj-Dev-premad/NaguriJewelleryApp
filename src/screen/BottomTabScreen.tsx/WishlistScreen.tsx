@@ -7,15 +7,15 @@ import {
   StyleSheet,
 } from 'react-native';
 
-const PrintScreen = () => {
+const WishlistScreen = () => {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Print</Text>
+      <Text style={styles.title}>About</Text>
     </View>
   );
 };
 
-export default PrintScreen;
+export default WishlistScreen;
 
 const styles = StyleSheet.create({
 
